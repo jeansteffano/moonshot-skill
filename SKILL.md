@@ -27,9 +27,12 @@ them in the same context:
 
 - **`/moonshot <goal>` (default):** lock the target from live repo facts, freeze the
   benchmark, run the isolated spike, and extract small PR-ready branches.
-- **`/moonshot find`:** inspect the repo, rank 3-5 verified bottlenecks (`#1 (Recommended)`
-  first, with live baseline, extreme target, payoff, and risk), print a paste-ready
-  `/moonshot` prompt for `#1`, and stop.
+- **`/moonshot find`:** inspect the repo (or all active repos in a multi-root workspace),
+  rank 3-5 distinct verified bottlenecks across payoff/risk profiles (`#1 (Recommended)`
+  first, with live baseline, extreme target, payoff, and risk), print a self-contained
+  paste-ready `/moonshot` prompt for `#1` (carrying its verified baseline, target, sacred
+  cows, and hard invariants), note that replying with another number forges its prompt,
+  and stop.
 - **`/moonshot <goal> (read-only)`:** explore without editing code, then split the plan
   into **Ship First (80/20)** and **Full Moonshot Bets**.
 
@@ -64,7 +67,8 @@ then state four things concisely before writing code:
 3. **Sacred cows on the table:** specific layers, abstractions, formats, or runners you
    have permission to replace on the spike.
 4. **Hard invariants:** behavior and contracts that cannot regress (for test or code
-   purges, seed historical bugs from git history and prove the leaner suite catches them).
+   purges, write an explicit keep/drop signal rubric first, plus historical bugs from git
+   history to re-seed and prove the leaner suite catches them).
 
 Do **not** plan clean PR splits here. Pre-architecting tidy PRs before the spike anchors
 exploration back to incremental tweaks.
@@ -78,24 +82,31 @@ Build or verify an end-to-end benchmark for the **exact complaint** before editi
 code:
 
 - Measure real end-to-end paths using local/staging fixtures or an owner-supplied
-  sanitized snapshot, not synthetic micro-benchmarks or proxy metrics.
-- Record the baseline table across every test case.
-- **Freeze the yardstick:** commit the benchmark script (or pin the exact command) and
-  treat it as read-only during Phase 3. Never silently edit the benchmark mid-spike to hit
-  a number; if the benchmark itself is flawed, stop and audit it explicitly.
+  sanitized snapshot, not synthetic micro-benchmarks or proxy metrics. Build any missing
+  fixture or harness yourself; stop only for an owner-only device, dataset, or credential.
+- **Verify ownership and denominators:** confirm the repo owns every counted item and
+  separate required work (mandatory checks, build setup) from waste before recording the
+  baseline table (note where each check ran).
+- **Freeze the yardstick:** branch `moonshot/<slug>` from a clean tree or dedicated
+  worktree first, commit the benchmark script there (or pin the exact command) before
+  editing target code, and treat that commit SHA as read-only during Phase 3 and Phase 4.
+  Never silently edit the benchmark mid-spike to hit a number; if the benchmark itself is
+  flawed, stop and audit it explicitly.
 
 ## Phase 3: Unconstrained Spike (Boil the Ocean)
 
-Branch `moonshot/<slug>` from a clean tree or dedicated worktree. Nothing on this branch
-has to merge as written; its job is to prove how far physics bends.
+Work on the `moonshot/<slug>` branch created in Phase 2. Nothing on this branch has to
+merge as written; its job is to prove how far physics bends.
 
 1. **Burn sacred cows, ban 1-2% tweaks:** Delete layers, collapse repetitive code into
-   generators/tables, swap wire or storage formats, or defer work aggressively. Log each
-   round (`move | measured delta | keep/drop`) and push past the first easy win.
+   generators/tables, swap wire or storage formats, or defer work aggressively. Use fast
+   targeted benchmark runs per round (reserve full-suite runs for baseline and Phase 4),
+   log each round (`move | measured delta | keep/drop`), and push past the first easy win.
 2. **Fresh-context reset on stall:** If gains stall at 10-30%, audit the Phase 2 benchmark
-   first, then hand only the frozen benchmark, hard invariants, and permission to discard
-   attempt #1 to a **fresh unanchored context** with zero excuses or conclusions from the
-   first run.
+   first, then spawn a **fresh unanchored subagent/session** with only the frozen
+   benchmark SHA/command, hard invariants, and permission to discard attempt #1 (zero
+   excuses or conclusions from the first run). If no fresh context is available, emit that
+   minimal handoff packet and pause rather than faking a reset in the same thread.
 3. **Stopping rules:** Never call a moonshot "done" or "impossible" short of the target on
    your own. Stop or pause only when:
    - Every target passes on the frozen benchmark with all invariants intact.
@@ -108,27 +119,37 @@ has to merge as written; its job is to prove how far physics bends.
 A 30,000-line spike that never merges still succeeds when it proves the ceiling and yields
 a 300-line PR-ready branch capturing 70% of the gain.
 
-Run extraction in a **fresh context** (passing only the base branch, frozen benchmark,
-hard invariants, and a short ablation note of the 1-3 mechanisms behind most of the gain):
+First, profile or ablate the spike to isolate the 1-3 mechanisms behind most of the gain.
+Then run extraction in a **fresh context** (spawn a fresh subagent/session passing only
+the base branch, frozen benchmark commit/command, hard invariants, and that short ablation
+note; if no fresh context is available, emit a handoff packet or explicitly flag
+`SAME-CONTEXT`):
 
 - **Focused spike diff:** verify full tests, lint, and invariants, then review cleanly.
 - **Large exploratory spike:** keep `moonshot/<slug>` strictly as a reference proof, open
   clean branch(es) (`feat/<slug>` / `perf/<slug>`) from base, and re-implement only the
   winning mechanisms to repo conventions with focused regression tests.
-- **Honest verification:** run the full or affected test suite plus the frozen benchmark.
-  Never dismiss a failing test as "pre-existing" without running it on the unmodified base
-  commit, and pass substantial extracted branches through an independent read-only review.
-- **Read-only audit mode:** drop claims built on wrong counts, lead with **Ship First
-  (80/20)**, and list remaining **Full Moonshot Bets** ranked by upside vs rewrite cost.
+- **Honest verification:** run the full or affected test suite, lint, and the frozen
+  benchmark. Never label a partial-suite spike ready to ship, never drop failing specs
+  from the final run, and never dismiss a failing test as "pre-existing" without running
+  it on the unmodified base commit (otherwise report `UNVERIFIED / FAILING`). For purges,
+  confirm seeded historical regressions fail loudly. Pass substantial extracted branches
+  to an independent read-only reviewer with only the requirements, diff, and frozen
+  benchmark, never the spike's self-assessment.
+- **Read-only audit mode:** drop claims built on wrong counts, wrong ownership, or
+  nonexistent users/hosts; lead with **Ship First (80/20)** and list remaining **Full
+  Moonshot Bets** ranked by upside vs rewrite cost.
 
 ## Phase 5: Report & Cleanup
 
 Report from the owner's seat:
 
-1. **Target vs Result:** `case | baseline | spike ceiling | extracted branch`.
+1. **Target vs Result:** `case | baseline | spike ceiling | extracted branch` (note where
+   each check ran).
 2. **Proof:** exact frozen benchmark command and fixture.
 3. **Deliverable:** local branch name(s) ready for review (plus spike reference if kept),
    read-only plan, or paste-ready prompt.
 4. **Remaining upside:** ordered follow-up wins still left in the spike.
-5. **Cleanup:** remove only temporary worktrees created by this moonshot run; keep the
-   benchmark when it guards against regressions.
+5. **Cleanup:** check `git worktree list` across every touched repo and remove only
+   temporary worktrees created by this moonshot run (keeping local branches intact); keep
+   the benchmark when it guards against regressions.
